@@ -11,37 +11,16 @@ extern crate rustc_serialize;
 extern crate rustc_span;
 extern crate rustc_type_ir;
 
+mod global;
+mod local;
+
 use std::{borrow::Cow, process::Command};
 
-use pear_backend::{
-    CrateHandling, GlobalAnalysis, GlobalAnalysisCallbacks, LocalAnalysis, LocalAnalysisCallbacks,
-    NoopCallbacks,
-};
-use rustc_driver::{Compilation, RunCompiler};
-use rustc_hir::def_id::LocalDefId;
-use rustc_middle::ty::TyCtxt;
+use global::CountTracked;
+use local::SaveBodies;
+use pear_backend::{CrateHandling, GlobalAnalysisCallbacks, LocalAnalysisCallbacks, NoopCallbacks};
+use rustc_driver::RunCompiler;
 use rustc_plugin::{CrateFilter, RustcPlugin, RustcPluginArgs, Utf8Path};
-
-/// The local half. PEAR calls it on every function of every crate, and saves what it returns.
-pub struct SaveBodies;
-
-impl<'tcx> LocalAnalysis<'tcx> for SaveBodies {
-    // TODO: replace `()` with a type that holds what Flowistry will need.
-    type Output = ();
-
-    fn perform_analysis(&self, _tcx: TyCtxt<'tcx>, _function: LocalDefId) -> Self::Output {
-        todo!("the local half: return what must be saved about this function")
-    }
-}
-
-/// The global half. PEAR calls it once, in the crate you run the command in.
-pub struct CountTracked;
-
-impl<'tcx> GlobalAnalysis<'tcx> for CountTracked {
-    fn perform_analysis(&self, _tcx: TyCtxt<'tcx>) -> Compilation {
-        todo!("the global half: count the calls to `my_print` whose argument depends on `x`")
-    }
-}
 
 pub struct PrintTracker;
 

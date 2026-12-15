@@ -66,26 +66,39 @@ The answer is **3**. Chapter 3's counter reports 5.
 
 ## The stub
 
-`print_tracker/Cargo.toml` adds Flowistry, and `rustc_utils` for reading the borrow checker's
-output:
+`print_tracker/` is laid out like chapter 3's crate, with the analysis split by half:
 
-```toml
-{{#include ../../5-exercise/print_tracker/Cargo.toml}}
+| File | Content | State |
+|---|---|---|
+| `src/local.rs` | `SaveBodies`, the local half | `todo!()` |
+| `src/global.rs` | `CountTracked`, the global half | `todo!()` |
+| `src/lib.rs`, `src/bin/`, `Cargo.toml` | the setup | done |
+
+`src/local.rs`:
+
+```rust
+{{#include ../../5-exercise/print_tracker/src/local.rs}}
 ```
 
-`print_tracker/src/lib.rs`:
+`src/global.rs`:
+
+```rust
+{{#include ../../5-exercise/print_tracker/src/global.rs}}
+```
+
+`src/lib.rs`. It differs from chapter 3's in `run`, which now uses PEAR's own callbacks,
+`LocalAnalysisCallbacks` and `GlobalAnalysisCallbacks`. They call your local half on every
+function, save what it returns, and let the borrow checker's output be read ([source][callbacks]).
 
 ```rust
 {{#include ../../5-exercise/print_tracker/src/lib.rs}}
 ```
 
-What differs from chapter 3:
+`Cargo.toml` adds Flowistry, and `rustc_utils` for reading the borrow checker's output[^patch]:
 
-- **Two halves.** `SaveBodies` is the local half and `CountTracked` the global half. Both are
-  `todo!()`.
-- **PEAR's own callbacks.** `run` now uses `LocalAnalysisCallbacks` and `GlobalAnalysisCallbacks`.
-  They call your local half on every function, save what it returns, and let the borrow checker's
-  output be read ([source][callbacks]).
+```toml
+{{#include ../../5-exercise/print_tracker/Cargo.toml}}
+```
 
 Build and run it as in chapter 3, from the repository root. Reinstall after every change[^lock].
 
@@ -98,7 +111,7 @@ cargo clean && cargo print-tracker
 As it stands, the run stops in the first crate compiled:
 
 ```text
-thread 'rustc' panicked at src/lib.rs:33:9:
+thread 'rustc' panicked at src/local.rs:13:9:
 not yet implemented: the local half: return what must be saved about this function
 error: could not compile `core` (lib)
 ```
@@ -122,6 +135,7 @@ error: could not compile `core` (lib)
 - Load a function's saved value with
   `<SaveBodies as LocalAnalysis>::load_local_analysis_results(tcx, def_id)`. It is an `Err` for a
   function with no saved body: a foreign function, or a compiler-generated one such as drop glue.
+- `global.rs` needs `crate::local::SaveBodies` and the type it saves.
 
 </details>
 
@@ -160,6 +174,11 @@ error: could not compile `core` (lib)
   visited.
 
 </details>
+
+[^patch]: Inside this repository, cargo resolves Flowistry's `workspace = true` dependencies against
+    PEAR's root `Cargo.toml`, so Flowistry uses PEAR's `rustc_utils`. In a crate outside it,
+    Flowistry takes `rustc_utils` from crates.io, and the build fails with mismatched
+    `LocationOrArg` types. Add a `[patch.crates-io]` entry that points `rustc_utils` at the fork.
 
 [^lock]: If you add a dependency, first run `cargo build` in `print_tracker/`, so that `Cargo.lock`
     picks it up.

@@ -8,11 +8,40 @@ function body. Everything is in [`tutorial/3-build-your-own/`]:
 
 | Directory | Content |
 |---|---|
-| `print_counter/` | the analysis: one 77-line file and two 3-line binaries |
+| `print_counter/` | [the analysis](#the-analysis) (33 lines) and [its setup](#the-setup) (55 lines, plus two 3-line binaries) |
 | `single_crate/` | test: one crate |
 | `multi_crate/` | test: two crates and an indirect call |
 
-## The code
+## The analysis
+
+`src/analysis.rs` is the part that is specific to this analysis. `count_prints` takes a `TyCtxt`,
+the handle to everything the compiler knows about the program. Every variable carries its type, to
+show what PEAR and the compiler hand back; none of the annotations is required.
+
+```rust
+{{#include ../../3-build-your-own/print_counter/src/analysis.rs}}
+```
+
+| Line | What it does |
+|---|---|
+| `tcx.entry_fn(())` | finds the crate's `main`. A `DefId` is the compiler's id for a definition. |
+| `Instance::mono` | turns it into an [instance](1-background.md#the-mir-stages-that-matter); `main` has no type arguments |
+| [`collect_from`] | pass 1: everything `main` can reach ([2.2](2-2-indirect-call.md#two-passes)). A `Node` is one reached item and how it is used. The second result is the usage graph, not needed here. |
+| [`refine_from`] | pass 2: the refined call graph, the one `cargo pear` writes to `main.refined.pear.json` |
+| `graph.instances()` | every function in the graph |
+| `graph.get_forward_edges(&caller)` | the calls that function makes, one `RefinedNode` per call |
+| `call.instances()` | what one call may invoke: one function for a direct call, several for an indirect one |
+| `tcx.opt_item_name(..)` | the callee's name, without its crate or module |
+| `call.span()` | where the call is in the source |
+
+The three graph methods are all of PEAR's graph API that this analysis needs
+([source][graph-api])[^backward]. To a first approximation, the analysis counts call sites, not
+executions[^edges].
+
+## The setup
+
+The rest gets the compiler to call `count_prints`. It would be the same for any analysis with no
+local half.
 
 `Cargo.toml`. [`pear_backend`] builds the call graph. [`rustc_plugin`] turns a crate into a cargo
 subcommand that runs inside the compiler. Outside this repository, an analysis also needs PEAR's
@@ -22,8 +51,8 @@ subcommand that runs inside the compiler. Outside this repository, an analysis a
 {{#include ../../3-build-your-own/print_counter/Cargo.toml}}
 ```
 
-`src/lib.rs`, the whole analysis. `rustc_private` and the `extern crate` lines link the compiler's
-own crates, which ship with the toolchain (`rustc-dev`) and are not on crates.io.
+`src/lib.rs`. `rustc_private` and the `extern crate` lines link the compiler's own crates, which
+ship with the toolchain (`rustc-dev`) and are not on crates.io.
 
 ```rust
 {{#include ../../3-build-your-own/print_counter/src/lib.rs}}
@@ -38,8 +67,6 @@ own crates, which ship with the toolchain (`rustc-dev`) and are not on crates.io
 ```rust
 {{#include ../../3-build-your-own/print_counter/src/bin/print-counter-driver.rs}}
 ```
-
-## How it works
 
 In the order things run:
 
@@ -66,25 +93,8 @@ It implements [`RustcPlugin`]. The lines that matter:
 
 ### 3. `AfterAnalysis`, the hook
 
-[`after_analysis`] is called by the compiler once the crate has been type-checked.
-`enter` hands over the `TyCtxt`, the handle to everything the compiler knows about the program.
-
-### 4. `count_prints`, the analysis
-
-| Line | What it does |
-|---|---|
-| `tcx.entry_fn(())` | finds the crate's `main` |
-| `Instance::mono` | turns it into an instance; `main` has no type arguments |
-| [`collect_from`] | pass 1: everything `main` can reach ([2.2](2-2-indirect-call.md#two-passes)) |
-| [`refine_from`] | pass 2: the refined call graph, the one `cargo pear` writes to `main.refined.pear.json` |
-| `graph.instances()` | every function in the graph |
-| `graph.get_forward_edges(&caller)` | the calls that function makes |
-| `call.instances()` | what one call may invoke: one function for a direct call, several for an indirect one |
-| `tcx.opt_item_name(..) == ..` | is the callee named `my_print`, in whatever crate or module |
-
-The three graph methods are all of PEAR's graph API that this analysis needs
-([source][graph-api])[^backward]. To a first approximation, the analysis counts call sites, not
-executions[^edges].
+[`after_analysis`] is called by the compiler once the crate has been type-checked. `enter` makes
+the `TyCtxt` available and passes it to `count_prints`.
 
 ## Install it
 
