@@ -1,0 +1,14 @@
+[package]
+name = "print_tracker"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+pear_backend = { path = "../../../pear_backend" }
+rustc_plugin = { path = "../../../rustc_plugin/crates/rustc_plugin" }
+rustc_utils = { path = "../../../rustc_plugin/crates/rustc_utils" }
+flowistry = { path = "../../../flowistry/crates/flowistry" }
+
+# Lets rust-analyzer resolve the compiler's own crates.
+[package.metadata.rust-analyzer]
+rustc_private = true

@@ -1,0 +1,17 @@
+[book]
+title = "PEAR Tutorial"
+language = "en"
+src = "src"
+
+[output.html]
+# Chapter numbers are written in the titles (they start at 0).
+no-section-label = true
+git-repository-url = "https://github.com/artemagvanian/pear"
+
+[output.html.playground]
+# The examples need `cargo pear`; they cannot run in the Rust Playground.
+runnable = false
+
+[build]
+# A chapter listed in SUMMARY.md but missing on disk is an error, not a silently created stub.
+create-missing = false

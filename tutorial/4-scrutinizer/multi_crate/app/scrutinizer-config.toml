@@ -1,0 +1,5 @@
+# "function": check the functions marked with an attribute.
+# "ppr": check the closures passed to Sesame's privacy regions.
+mode = "function"
+# Track the first argument of each checked function.
+important_args = [1]

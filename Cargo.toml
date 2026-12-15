@@ -1,6 +1,6 @@
 [workspace]
 members = ["pear_backend", "pear_frontend"]
-exclude = ["tests"]
+exclude = ["tests", "tutorial"]
 resolver = "2"
 
 [workspace.dependencies]
